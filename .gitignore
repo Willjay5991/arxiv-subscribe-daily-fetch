@@ -1,0 +1,6 @@
+reports/
+__pycache__/
+.deepseek_api_key
+.arxiv_mail_user
+.arxiv_mail_password
+*.pyc

@@ -1,0 +1,69 @@
+{
+  "selection": {
+    "preselect_limit": 80,
+    "featured_count": 10,
+    "watchlist_count": 5
+  },
+  "deepseek": {
+    "api_base": "https://api.deepseek.com/chat/completions",
+    "model": "deepseek-chat",
+    "batch_size": 8,
+    "retries": 2
+  },
+  "core_terms": [
+    {
+      "label": "领域自适应",
+      "weight": 14,
+      "phrases": ["domain adaptation", "domain-adaptive", "domain adaptive", "source domain", "target domain", "domain shift", "cross-domain adaptation"]
+    },
+    {
+      "label": "迁移学习",
+      "weight": 14,
+      "phrases": ["transfer learning", "transferability", "knowledge transfer", "transfer across", "transferring"]
+    },
+    {
+      "label": "无监督学习",
+      "weight": 12,
+      "phrases": ["unsupervised learning", "unsupervised adaptation", "unsupervised domain adaptation", "unlabeled target"]
+    }
+  ],
+  "bonus_terms": [
+    {
+      "label": "世界模型（迁移/泛化语境）",
+      "weight": 7,
+      "phrases": ["world model", "world models"],
+      "requires_any": ["transfer", "adaptation", "generalization", "domain shift", "out-of-distribution", "ood"]
+    },
+    {
+      "label": "领域泛化与 OOD",
+      "weight": 8,
+      "phrases": ["domain generalization", "out-of-distribution", "ood robustness", "distribution shift", "out of distribution"]
+    },
+    {
+      "label": "持续学习",
+      "weight": 7,
+      "phrases": ["continual learning", "lifelong learning", "continual adaptation", "catastrophic forgetting"]
+    },
+    {
+      "label": "测试时适应",
+      "weight": 8,
+      "phrases": ["test-time adaptation", "test time adaptation", "test-time training", "online adaptation"]
+    },
+    {
+      "label": "自监督学习",
+      "weight": 6,
+      "phrases": ["self-supervised learning", "self supervised learning", "self-supervision"]
+    },
+    {
+      "label": "少样本/零样本迁移",
+      "weight": 6,
+      "phrases": ["zero-shot transfer", "few-shot transfer", "zero shot transfer", "few shot transfer"]
+    },
+    {
+      "label": "跨域泛化",
+      "weight": 7,
+      "phrases": ["cross-domain generalization", "cross domain generalization", "cross-domain transfer"]
+    }
+  ],
+  "exclude_terms": []
+}
