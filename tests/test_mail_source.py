@@ -16,7 +16,7 @@ from test_arxiv_digest import sample_overview
 
 
 DAY = dt.date(2026, 9, 6)
-SUBJECT = mail.DEFAULTS["subject"]
+SUBJECT = "cs daily Subj-class mailing 200081 201"
 
 
 def message(subject=SUBJECT, received="Sat, 5 Sep 2026 18:00:00 +0000", paper_id="2609.00002", abstract=True):
@@ -143,6 +143,24 @@ class POPTests(unittest.TestCase):
         self.assertEqual(self.fetch(second), paths)
         self.assertEqual(second.top_calls, [1, 2])
         self.assertEqual(second.retr_calls, [1])
+
+    def test_subject_matches_prefix_and_optional_wildcard(self):
+        pattern = "cs daily Subj-class mailing"
+        self.assertTrue(mail.subject_matches("cs daily Subj-class mailing 100041 201", pattern))
+        self.assertTrue(mail.subject_matches("cs daily Subj-class mailing 200081 201", pattern + "*"))
+        self.assertTrue(mail.subject_matches(pattern, pattern))
+        self.assertFalse(mail.subject_matches("cs daily Subj-class mailingXYZ 201", pattern))
+        self.assertFalse(mail.subject_matches("Re: cs daily Subj-class mailing 200081 201", pattern))
+
+    def test_subject_prefix_matches_varying_sequence_numbers(self):
+        rows = [
+            ("a", message("cs daily Subj-class mailing 100041 201", paper_id="2609.00002")),
+            ("b", message("cs daily Subj-class mailing 100081 201", paper_id="2609.00003")),
+            ("c", message("cs daily Subj-class mailing 200081 201", paper_id="2609.00004")),
+            ("noise", message("cs daily Subj-class mailingXYZ 100081 201")),
+        ]
+        paths = self.fetch(FakePOP(rows))
+        self.assertEqual(len(paths), 3)
 
     def test_without_uidl_identical_headers_do_not_hide_distinct_bodies(self):
         rows = [("a", message()), ("b", message(paper_id="2609.00003"))]

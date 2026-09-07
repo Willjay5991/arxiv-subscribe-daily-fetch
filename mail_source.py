@@ -18,7 +18,7 @@ from pathlib import Path
 
 BEIJING = dt.timezone(dt.timedelta(hours=8))
 DEFAULTS = {"host": "mail.nwpu.edu.cn", "port": 995, "timeout": 60,
-            "subject": "cs daily Subj-class mailing 200081 201"}
+            "subject": "cs daily Subj-class mailing"}
 
 
 class MailError(RuntimeError):
@@ -51,9 +51,24 @@ def load_mail_config(path: Path) -> dict:
         raise MailError("邮箱端口必须是 1–65535 的整数。")
     if not isinstance(settings["timeout"], (int, float)) or not 0 < settings["timeout"] <= 300:
         raise MailError("邮箱超时必须介于 0 和 300 秒之间。")
-    if not isinstance(settings["subject"], str) or not settings["subject"].strip():
+    if not isinstance(settings["subject"], str) or not settings["subject"].rstrip("*").strip():
         raise MailError("匹配主题不能为空。")
     return settings
+
+
+def subject_matches(subject: str, pattern: str) -> bool:
+    """Match a whitespace-normalized subject against the configured pattern.
+
+    The pattern is treated as a stable prefix: a trailing ``*`` is optional
+    and stripped, and a subject matches when it equals the prefix or
+    continues it with a space. arXiv appends a changing mailing-sequence
+    number after the stable prefix, so an exact historical subject also
+    keeps matching unchanged.
+    """
+    prefix = pattern.rstrip("*").rstrip()
+    if not prefix:
+        return False
+    return subject == prefix or subject.startswith(prefix + " ")
 
 
 def _local_secret(path: Path | None, label: str) -> str:
@@ -175,7 +190,7 @@ class MailStore:
                     if uid is None:
                         # Without UIDL, identical headers can have different bodies.
                         # Fetch matching messages to establish a content identity.
-                        if subject == expected_subject and received_day == target:
+                        if subject_matches(subject, expected_subject) and received_day == target:
                             if full is None:
                                 full = b"\r\n".join(client.retr(number)[1]) + b"\r\n"
                             uid = "body:" + digest_bytes(full)
@@ -189,7 +204,7 @@ class MailStore:
                     row = subject, received_day, source, downloaded
                     scanned += 1
                 subject, received_day, source, downloaded = row
-                if subject == expected_subject:
+                if subject_matches(subject, expected_subject):
                     if source == "Date":
                         print(f"提示：目标主题邮件缺少可解析的 Received 时间，使用 Date：{received_day}。", flush=True)
                     elif source == "unknown":
@@ -208,8 +223,8 @@ class MailStore:
                     print(f"邮箱扫描 {index}/{len(entries)}，本次读取 {scanned} 封邮件头。", flush=True)
                     last_progress = now
             # Include retained local messages even if removed on the server later.
-            rows = self.db.execute("SELECT downloaded FROM messages WHERE day=? AND subject=? AND downloaded IS NOT NULL ORDER BY uid", (target, expected_subject))
-            paths = [self.root / row[0] for row in rows]
+            rows = self.db.execute("SELECT subject, downloaded FROM messages WHERE day=? AND downloaded IS NOT NULL ORDER BY uid", (target,))
+            paths = [self.root / downloaded for stored_subject, downloaded in rows if subject_matches(stored_subject, expected_subject)]
             if any(not path.exists() for path in paths):
                 raise MailError("已下载的邮件归档缺失且服务器未能补回；请恢复归档后重试。")
             return list(dict.fromkeys(paths))
