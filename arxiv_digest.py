@@ -22,6 +22,7 @@ from dataclasses import asdict, dataclass, field
 from email import policy
 from email.header import decode_header
 from email.utils import parsedate_to_datetime
+from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -386,12 +387,14 @@ def _markdown_paper(position: int, paper: Paper, summary: dict[str, Any]) -> str
     def field_value(name: str) -> str:
         return str(summary.get(name, "未提供")).strip() or "未提供"
 
+    abstract = escape(paper.abstract.strip(), quote=False) or "邮件未提供摘要"
     return "\n".join(
         [
             f"### {position}. {paper.title}",
             f"- **arXiv**: [{paper.arxiv_id}]({paper.url})",
             f"- **作者**: {paper.authors or '未提供'}",
             f"- **分类**: {paper.categories or '未提供'}",
+            f"- **原始摘要**: {abstract}",
             f"- **规则命中**: {'；'.join(paper.rule_matches)}（规则分 {paper.rule_score:.1f}）",
             f"- **语义相关性**: {field_value('relevance_score')}/100；{field_value('semantic_reason')}",
             f"- **研究问题**: {field_value('problem')}",

@@ -64,15 +64,25 @@ class ArxivDigestTests(unittest.TestCase):
         self.assertEqual(sum(bool(paper.abstract) for paper in papers), 528)
 
     def test_report_and_bibtex_are_written(self):
-        candidate_one = digest.score_paper(self.sample(), self.config())
-        candidate_two = digest.score_paper(self.sample("2609.00003", "Transfer Learning with World Models"), self.config())
+        config = self.config()
+        config["selection"]["featured_count"] = 2
+        candidate_one = self.sample()
+        candidate_one.abstract = "A transfer learning method. It works when x < y."
+        candidate_two = self.sample("2609.00003", "Transfer Learning with World Models")
+        candidate_two.abstract = ""
+        watchlist_paper = self.sample("2609.00004", "Another Transfer Learning Method")
+        candidates = [candidate_one, candidate_two, watchlist_paper]
         ranked = [
             {"arxiv_id": candidate_one.arxiv_id, "relevance_score": 81, "semantic_reason": "直接相关", "problem": "问题", "method": "方法", "results": "结果", "relevance": "相关"},
             {"arxiv_id": candidate_two.arxiv_id, "relevance_score": 65, "semantic_reason": "次相关", "problem": "问题", "method": "方法", "results": "结果", "relevance": "相关"},
+            {"arxiv_id": watchlist_paper.arxiv_id, "relevance_score": 60, "semantic_reason": "次相关"},
         ]
         with tempfile.TemporaryDirectory() as directory:
-            featured, _ = digest.report_selection([candidate_one, candidate_two], ranked, self.config())
-            markdown, bib = digest.write_reports(date(2026, 9, 2), [candidate_one, candidate_two], ranked, self.config(), Path(directory), overview=sample_overview(digest.overview_sources(featured)))
+            featured, _ = digest.report_selection(candidates, ranked, config)
+            markdown, bib = digest.write_reports(
+                date(2026, 9, 2), candidates, ranked, config, Path(directory),
+                overview=sample_overview(digest.overview_sources(featured)),
+            )
             content = markdown.read_text(encoding="utf-8")
             self.assertIn("本期研究总览", content)
             self.assertLess(content.index("本期研究总览"), content.index("重点阅读"))
@@ -80,10 +90,17 @@ class ArxivDigestTests(unittest.TestCase):
             self.assertIn("与你科研相关的研究线索", content)
             self.assertIn("重点阅读", content)
             self.assertIn("观察项", content)
+            featured_content, watchlist_content = content.split("## 重点阅读\n", 1)[1].split("## 观察项\n", 1)
+            first_entry, second_entry = featured_content.split("### 2. ", 1)
+            self.assertIn("- **原始摘要**: A transfer learning method. It works when x &lt; y.", first_entry)
+            self.assertIn("- **原始摘要**: 邮件未提供摘要", second_entry)
+            self.assertIn(watchlist_paper.title, watchlist_content)
+            self.assertNotIn("**原始摘要**", watchlist_content)
             bib_content = bib.read_text(encoding="utf-8")
             self.assertIn("@article{arXiv_2609_00002", bib_content)
-            self.assertIn("abstract = {A transfer learning method.}", bib_content)
-            self.assertEqual(bib_content.count("@article{"), 1)
+            self.assertIn(f"abstract = {{{candidate_one.abstract}}}", bib_content)
+            self.assertIn("abstract = {}", bib_content)
+            self.assertEqual(bib_content.count("@article{"), 2)
 
     def test_overview_rejects_wrong_references_and_handles_missing_abstract(self):
         papers = [self.sample(), digest.Paper("2609.00003", "Title-only Transfer", "A", "cs.LG", "", "https://arxiv.org/abs/2609.00003")]
